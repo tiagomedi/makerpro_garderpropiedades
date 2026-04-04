@@ -1,4 +1,4 @@
-# Watermark Pro — Garden Propiedades
+# Marca de Agua — Garden Propiedades
 
 Aplicación Electron profesional para macOS que agrega marcas de agua personalizables a imágenes JPG, PNG y WEBP, y las empaqueta en un ZIP listo para descargar.
 
