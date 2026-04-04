@@ -6,7 +6,8 @@ module.exports = {
     name: 'Maker Pro',
     executableName: 'watermark-pro',
     icon: './assets/icon',
-    osxSign: false
+    osxSign: false,
+    extraResource: ['icon-garden.png']
   },
   rebuildConfig: {},
   makers: [

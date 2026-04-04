@@ -58,9 +58,12 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
     size = 25   // % del ancho de la imagen destino
   } = options;
 
-  const iconPath = path.join(__dirname, '..', 'icon-garden.png');
+  const iconPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'icon-garden.png')
+    : path.join(__dirname, '..', 'icon-garden.png');
+
   if (!fs.existsSync(iconPath)) {
-    throw new Error(`No se encontró el archivo icon-garden.png en: ${iconPath}`);
+    throw new Error(`No se encontró icon-garden.png en: ${iconPath}`);
   }
 
   const validExts = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -72,6 +75,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watermark-'));
   const processed = [];
+  let lastError = '';
 
   for (let i = 0; i < validPaths.length; i++) {
     const imgPath = validPaths[i];
@@ -121,6 +125,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
       processed.push(outputPath);
     } catch (imgErr) {
       console.error(`Error procesando ${filename}:`, imgErr.message);
+      lastError = imgErr.message;
     }
 
     // Reportar progreso
@@ -130,7 +135,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
 
   if (processed.length === 0) {
     fs.rmSync(tempDir, { recursive: true, force: true });
-    throw new Error('No se pudo procesar ninguna imagen.');
+    throw new Error(`No se pudo procesar ninguna imagen.${lastError ? '\n\nDetalle: ' + lastError : ''}`);
   }
 
   // Crear ZIP en ~/Downloads
