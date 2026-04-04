@@ -10,12 +10,17 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish"
   },
-  "keywords": ["watermark", "images", "electron", "macos"],
+  "keywords": [
+    "watermark",
+    "images",
+    "electron",
+    "macos"
+  ],
   "author": "Garden Propiedades",
   "license": "MIT",
   "dependencies": {
     "archiver": "^6.0.1",
-    "sharp": "^0.33.2"
+    "sharp": "^0.33.5"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.3.0",

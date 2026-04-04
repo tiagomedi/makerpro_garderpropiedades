@@ -189,7 +189,7 @@ ipcMain.handle('show-result-dialog', async (event, { success, message, zipPath }
   if (success) {
     const result = await dialog.showMessageBox(mainWindow, {
       type: 'info',
-      title: 'Watermark Pro',
+      title: 'Maker Pro',
       message: '¡Procesamiento completado!',
       detail: message,
       buttons: ['Abrir en Finder', 'Cerrar'],

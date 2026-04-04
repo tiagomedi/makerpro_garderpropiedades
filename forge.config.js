@@ -1,7 +1,9 @@
 module.exports = {
   packagerConfig: {
-    asar: true,
-    name: 'Watermark Pro',
+    asar: {
+      unpack: '{**/node_modules/sharp/**,**/node_modules/@img/**}'
+    },
+    name: 'Maker Pro',
     executableName: 'watermark-pro',
     icon: './assets/icon',
     osxSign: false
