@@ -1,0 +1,27 @@
+{
+  "name": "watermark-pro",
+  "productName": "Watermark Pro",
+  "version": "1.0.0",
+  "description": "Aplicación profesional para agregar marcas de agua a imágenes",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "publish": "electron-forge publish"
+  },
+  "keywords": ["watermark", "images", "electron", "macos"],
+  "author": "Garden Propiedades",
+  "license": "MIT",
+  "dependencies": {
+    "archiver": "^6.0.1",
+    "sharp": "^0.33.2"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.3.0",
+    "@electron-forge/maker-dmg": "^7.3.0",
+    "@electron-forge/maker-zip": "^7.3.0",
+    "@electron-forge/plugin-auto-unpack-natives": "^7.3.0",
+    "electron": "^28.2.0"
+  }
+}

@@ -1,0 +1,212 @@
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+let mainWindow;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 960,
+    height: 760,
+    minWidth: 760,
+    minHeight: 600,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    },
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 16 },
+    backgroundColor: '#f5f5f7',
+    show: false
+  });
+
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+// ─── IPC: Procesar imágenes ────────────────────────────────────────────────
+
+ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
+  let sharp, archiver;
+  try {
+    sharp = require('sharp');
+    archiver = require('archiver');
+  } catch (err) {
+    throw new Error(`Dependencia faltante: ${err.message}`);
+  }
+
+  const {
+    opacity = 0.6,
+    position = 'southeast',
+    size = 25   // % del ancho de la imagen destino
+  } = options;
+
+  const iconPath = path.join(__dirname, '..', 'icon-garden.png');
+  if (!fs.existsSync(iconPath)) {
+    throw new Error(`No se encontró el archivo icon-garden.png en: ${iconPath}`);
+  }
+
+  const validExts = ['.jpg', '.jpeg', '.png', '.webp'];
+  const validPaths = imagePaths.filter(p => validExts.includes(path.extname(p).toLowerCase()));
+
+  if (validPaths.length === 0) {
+    throw new Error('No se encontraron imágenes válidas (JPG, PNG, WEBP).');
+  }
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watermark-'));
+  const processed = [];
+
+  for (let i = 0; i < validPaths.length; i++) {
+    const imgPath = validPaths[i];
+    const filename = path.basename(imgPath);
+    const ext = path.extname(filename).toLowerCase();
+
+    try {
+      const img = sharp(imgPath);
+      const meta = await img.metadata();
+      const { width, height } = meta;
+
+      // Calcular tamaño del watermark como % del ancho
+      const wmWidth = Math.max(50, Math.round(width * size / 100));
+
+      // Redimensionar icon-garden y aplicar opacidad sobre canal alpha
+      const { data, info } = await sharp(iconPath)
+        .ensureAlpha()
+        .resize(wmWidth, null, { fit: 'inside' })
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      // Multiplicar canal alpha por la opacidad deseada
+      for (let px = 3; px < data.length; px += 4) {
+        data[px] = Math.round(data[px] * opacity);
+      }
+
+      const watermarkBuffer = await sharp(data, {
+        raw: { width: info.width, height: info.height, channels: 4 }
+      }).png().toBuffer();
+
+      const gravity = position || 'southeast';
+      const outputPath = path.join(tempDir, filename);
+
+      let pipeline = img.clone().composite([
+        { input: watermarkBuffer, gravity }
+      ]);
+
+      // Mantener formato original con calidad alta
+      if (ext === '.jpg' || ext === '.jpeg') {
+        await pipeline.jpeg({ quality: 95, mozjpeg: true }).toFile(outputPath);
+      } else if (ext === '.png') {
+        await pipeline.png({ compressionLevel: 6 }).toFile(outputPath);
+      } else if (ext === '.webp') {
+        await pipeline.webp({ quality: 95 }).toFile(outputPath);
+      }
+
+      processed.push(outputPath);
+    } catch (imgErr) {
+      console.error(`Error procesando ${filename}:`, imgErr.message);
+    }
+
+    // Reportar progreso
+    const progress = Math.round(((i + 1) / validPaths.length) * 90);
+    event.sender.send('progress-update', progress);
+  }
+
+  if (processed.length === 0) {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    throw new Error('No se pudo procesar ninguna imagen.');
+  }
+
+  // Crear ZIP en ~/Downloads
+  const downloadsDir = path.join(os.homedir(), 'Downloads');
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const zipPath = path.join(downloadsDir, `watermarked_${timestamp}.zip`);
+
+  await new Promise((resolve, reject) => {
+    const output = fs.createWriteStream(zipPath);
+    const archive = archiver('zip', { zlib: { level: 9 } });
+
+    output.on('close', resolve);
+    archive.on('error', reject);
+    archive.pipe(output);
+
+    for (const f of processed) {
+      archive.file(f, { name: path.basename(f) });
+    }
+    archive.finalize();
+  });
+
+  // Limpiar temp
+  fs.rmSync(tempDir, { recursive: true, force: true });
+
+  event.sender.send('progress-update', 100);
+
+  return {
+    count: processed.length,
+    zipPath
+  };
+});
+
+// ─── IPC: Abrir diálogo de archivos ───────────────────────────────────────
+
+ipcMain.handle('open-file-dialog', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Seleccionar imágenes',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Imágenes', extensions: ['jpg', 'jpeg', 'png', 'webp'] }
+    ]
+  });
+  return result.canceled ? [] : result.filePaths;
+});
+
+// ─── IPC: Revelar archivo en Finder ───────────────────────────────────────
+
+ipcMain.handle('reveal-in-finder', async (event, filePath) => {
+  const { shell } = require('electron');
+  shell.showItemInFolder(filePath);
+});
+
+// ─── IPC: Mostrar diálogo de resultado ────────────────────────────────────
+
+ipcMain.handle('show-result-dialog', async (event, { success, message, zipPath }) => {
+  if (success) {
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Watermark Pro',
+      message: '¡Procesamiento completado!',
+      detail: message,
+      buttons: ['Abrir en Finder', 'Cerrar'],
+      defaultId: 0
+    });
+    if (result.response === 0 && zipPath) {
+      const { shell } = require('electron');
+      shell.showItemInFolder(zipPath);
+    }
+  } else {
+    await dialog.showMessageBox(mainWindow, {
+      type: 'error',
+      title: 'Error',
+      message: 'Error durante el procesamiento',
+      detail: message,
+      buttons: ['Cerrar']
+    });
+  }
+});
+

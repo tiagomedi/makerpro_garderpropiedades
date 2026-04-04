@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';" />
+  <title>Watermark Pro</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra de título personalizada -->
+  <header class="titlebar">
+    <div class="titlebar-drag-region"></div>
+    <span class="titlebar-title">Watermark Pro</span>
+  </header>
+
+  <main class="main-layout">
+    <!-- ── Panel izquierdo: controles ── -->
+    <aside class="controls-panel">
+      <!-- Preview del logo watermark -->
+      <section class="control-group">
+        <label class="control-label">Marca de agua</label>
+        <div class="wm-preview">
+          <img src="../icon-garden.png" alt="Watermark logo" class="wm-preview-img" />
+        </div>
+      </section>
+
+      <section class="control-group">
+        <label class="control-label">
+          Opacidad
+          <span class="value-badge" id="opacity-value">60%</span>
+        </label>
+        <input
+          type="range"
+          id="opacity-slider"
+          class="slider"
+          min="0" max="100" value="60"
+        />
+      </section>
+
+      <section class="control-group">
+        <label class="control-label">
+          Tamaño
+          <span class="value-badge" id="size-value">25%</span>
+        </label>
+        <input
+          type="range"
+          id="size-slider"
+          class="slider"
+          min="5" max="60" value="25"
+        />
+      </section>
+
+      <section class="control-group">
+        <label class="control-label">Posición</label>
+        <div class="position-grid" id="position-grid">
+          <button class="pos-btn" data-pos="northwest" title="Arriba izquierda">↖</button>
+          <button class="pos-btn" data-pos="north" title="Arriba centro">↑</button>
+          <button class="pos-btn" data-pos="northeast" title="Arriba derecha">↗</button>
+          <button class="pos-btn" data-pos="west" title="Centro izquierda">←</button>
+          <button class="pos-btn" data-pos="center" title="Centro">⊙</button>
+          <button class="pos-btn" data-pos="east" title="Centro derecha">→</button>
+          <button class="pos-btn" data-pos="southwest" title="Abajo izquierda">↙</button>
+          <button class="pos-btn" data-pos="south" title="Abajo centro">↓</button>
+          <button class="pos-btn active" data-pos="southeast" title="Abajo derecha">↘</button>
+        </div>
+      </section>
+
+      <div class="spacer"></div>
+
+      <!-- Botón principal -->
+      <button id="process-btn" class="process-btn" disabled>
+        <span class="btn-icon">⚡</span>
+        Procesar y Descargar
+      </button>
+
+      <!-- Progreso -->
+      <div class="progress-container" id="progress-container" style="display:none;">
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+        <span class="progress-label" id="progress-label">Procesando…</span>
+      </div>
+
+      <!-- Estado -->
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot waiting"></span>
+        <span id="status-text">Esperando imágenes</span>
+      </div>
+    </aside>
+
+    <!-- ── Panel derecho: drop zone + previews ── -->
+    <section class="content-panel">
+      <!-- Drop Zone -->
+      <div class="drop-zone" id="drop-zone">
+        <div class="drop-zone-inner">
+          <div class="drop-icon">🖼️</div>
+          <p class="drop-title">Arrastra imágenes aquí</p>
+          <p class="drop-subtitle">JPG · PNG · WEBP</p>
+          <button class="select-btn" id="select-btn">Seleccionar archivos</button>
+        </div>
+      </div>
+
+      <!-- Preview Grid -->
+      <div class="preview-grid" id="preview-grid" style="display:none;"></div>
+
+      <!-- Footer toolbar cuando hay imágenes -->
+      <div class="image-toolbar" id="image-toolbar" style="display:none;">
+        <span id="image-count-label" class="count-label">0 imágenes</span>
+        <button class="clear-btn" id="clear-btn">Limpiar selección</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
