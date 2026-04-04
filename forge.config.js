@@ -16,7 +16,7 @@ module.exports = {
       name: '@electron-forge/maker-dmg',
       config: {
         format: 'ULFO',
-        name: 'Watermark Pro'
+        name: 'Maker Pro'
       }
     }
   ],
