@@ -35,52 +35,6 @@ Stack:
 - Archiver (compresión ZIP)
 - Fluent UI o similar para diseño moderno
 
-Estructura del proyecto:
-watermark-app/
-├── src/
-│   ├── main.js (main process)
-│   ├── preload.js (context bridge)
-│   ├── index.html (UI)
-│   ├── styles.css (estilos)
-│   └── renderer.js (evento handler)
-├── package.json
-└── forge.config.js
-
-CARACTERÍSTICAS FUNCIONALES:
-
-1. **Interfaz (index.html + styles.css)**
-   - Drag-and-drop zone centrada, profesional
-   - Preview de imágenes seleccionadas
-   - Control deslizante para opacidad del watermark (0-100%)
-   - Input de texto para customizar el texto del watermark
-   - Selector de posición (esquinas + centro)
-   - Selector de tamaño de fuente
-   - Botón "Procesar y Descargar"
-   - Barra de progreso durante procesamiento
-   - Indicador de estado (esperando, procesando, listo)
-
-2. **Funcionalidad (main.js)**
-   - IPC handlers para comunicación con renderer
-   - Procesar imágenes con Sharp:
-     * Agregar watermark con parámetros (posición, opacidad, fuente, texto)
-     * Mantener calidad original
-     * Soportar EXIF data
-   - Crear ZIP automáticamente con archivos procesados
-   - Guardar en ~/Downloads automáticamente
-   - Manejo robusto de errores
-   - Validación de tipos de archivo
-
-3. **Seguridad**
-   - Context isolation: true
-   - Node integration: false
-   - Preload script con exposeInMainWorld
-
-4. **Build/Packaging**
-   - Configurar @electron-forge para generar .dmg
-   - Icono profesional (placeholder SVG)
-   - Versión: 1.0.0
-   - Nombre: "Watermark Pro"
-
 ESPECIFICACIONES DE DISEÑO:
 
 - Color scheme: Azul profesional (#007AFF) + gris moderno (#f5f5f5)
@@ -125,17 +79,3 @@ npm run make
 ````
 
 El resultado queda en `out/make/`.
-
-## Características
-
-- Drag & drop de múltiples imágenes
-- Preview en grilla antes de procesar
-- Control de opacidad (0–100%)
-- Texto del watermark personalizable
-- Selector de posición (9 zonas)
-- Selector de tamaño de fuente (12–120 px)
-- Selector de color
-- ZIP guardado automáticamente en `~/Downloads`
-- Barra de progreso en tiempo real
-- Diálogo nativo macOS con opción "Abrir en Finder"
-- Dark mode compatible
