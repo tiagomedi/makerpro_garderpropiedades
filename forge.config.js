@@ -1,7 +1,7 @@
 module.exports = {
   packagerConfig: {
     asar: {
-      unpack: '{**/node_modules/sharp/**,**/node_modules/@img/**}'
+      unpack: '{**/node_modules/sharp/**,**/node_modules/@img/**,**/*.node}'
     },
     name: 'Maker Pro',
     executableName: 'watermark-pro',

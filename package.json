@@ -7,7 +7,9 @@
   "scripts": {
     "start": "electron-forge start",
     "package": "electron-forge package",
-    "make": "electron-forge make",
+    "make": "electron-forge make --arch arm64",
+    "make:x64": "electron-forge make --arch x64",
+    "make:universal": "electron-forge make --arch universal",
     "publish": "electron-forge publish"
   },
   "keywords": [
