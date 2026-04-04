@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" rx="230" ry="230" fill="#007AFF"/>
+  <!-- Imagen base -->
+  <rect x="160" y="260" width="704" height="500" rx="40" ry="40" fill="white" opacity="0.15"/>
+  <rect x="190" y="290" width="644" height="440" rx="24" ry="24" fill="white" opacity="0.20"/>
+  <!-- Montañas estilizadas -->
+  <polygon points="240,640 450,370 580,500 680,390 800,640" fill="white" opacity="0.80"/>
+  <!-- Sol -->
+  <circle cx="700" cy="380" r="60" fill="white" opacity="0.90"/>
+  <!-- Banda watermark -->
+  <rect x="160" y="660" width="704" height="80" rx="0" ry="0" fill="black" opacity="0.30"/>
+  <text x="512" y="718" font-family="-apple-system,Helvetica Neue,sans-serif" font-size="44" font-weight="700"
+    fill="white" text-anchor="middle" opacity="0.90">© WATERMARK</text>
+</svg>
