@@ -75,7 +75,8 @@ INSTRUCCIONES FINALES:
 ## Compilar .app y .dmg
 
 ```bash
-npm run make
+npm run make        → Apple Silicon
+npm run make:x64    → Intel
 ````
 
 El resultado queda en `out/make/`.
