@@ -43,6 +43,46 @@ app.on('window-all-closed', () => {
 
 // ─── IPC: Procesar imágenes ────────────────────────────────────────────────
 
+const MAX_OUTPUT_BYTES = 10 * 1024 * 1024; // 10 MB por imagen en el ZIP
+
+// Escribe la imagen y, si supera MAX_OUTPUT_BYTES, baja calidad y luego
+// redimensiona hasta entrar en el límite (o hasta alcanzar un piso razonable).
+async function writeWithinSizeLimit(pipeline, ext, outputPath, originalWidth) {
+  const isJpeg = ext === '.jpg' || ext === '.jpeg';
+  const isPng = ext === '.png';
+  const isWebp = ext === '.webp';
+
+  let quality = 95;
+  let scale = 1;
+
+  while (true) {
+    const stage = scale < 1
+      ? pipeline.clone().resize(Math.max(200, Math.round(originalWidth * scale)))
+      : pipeline.clone();
+
+    if (isJpeg) {
+      await stage.jpeg({ quality, mozjpeg: true }).toFile(outputPath);
+    } else if (isPng) {
+      await stage.png({ compressionLevel: 9, quality, palette: quality < 100 }).toFile(outputPath);
+    } else if (isWebp) {
+      await stage.webp({ quality }).toFile(outputPath);
+    } else {
+      await stage.toFile(outputPath);
+      return;
+    }
+
+    if (fs.statSync(outputPath).size <= MAX_OUTPUT_BYTES) return;
+
+    if (quality > 40) {
+      quality -= 15;
+    } else if (scale > 0.4) {
+      scale -= 0.15;
+    } else {
+      return; // no se pudo bajar más sin degradar demasiado la imagen
+    }
+  }
+}
+
 ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
   let sharp, archiver;
   try {
@@ -113,14 +153,8 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
         { input: watermarkBuffer, gravity }
       ]);
 
-      // Mantener formato original con calidad alta
-      if (ext === '.jpg' || ext === '.jpeg') {
-        await pipeline.jpeg({ quality: 95, mozjpeg: true }).toFile(outputPath);
-      } else if (ext === '.png') {
-        await pipeline.png({ compressionLevel: 6 }).toFile(outputPath);
-      } else if (ext === '.webp') {
-        await pipeline.webp({ quality: 95 }).toFile(outputPath);
-      }
+      // Mantener formato original con calidad alta, sin superar 10 MB
+      await writeWithinSizeLimit(pipeline, ext, outputPath, width);
 
       processed.push(outputPath);
     } catch (imgErr) {
