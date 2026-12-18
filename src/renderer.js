@@ -2,7 +2,7 @@
 
 // ─── Estado ────────────────────────────────────────────────────────────────
 const state = {
-  images: [],        // [{ path, name, dataUrl }]
+  images: [],        // [{ id, path, name, dataUrl }] — en orden de descarga
   position: 'southeast',
   processing: false
 };
@@ -10,6 +10,7 @@ const state = {
 // ─── Elementos DOM ─────────────────────────────────────────────────────────
 const dropZone        = document.getElementById('drop-zone');
 const selectBtn       = document.getElementById('select-btn');
+const addBtn          = document.getElementById('add-btn');
 const previewGrid     = document.getElementById('preview-grid');
 const imageToolbar    = document.getElementById('image-toolbar');
 const imageCountLabel = document.getElementById('image-count-label');
@@ -44,40 +45,44 @@ positionGrid.addEventListener('click', e => {
   state.position = btn.dataset.pos;
 });
 
-// ─── Drag & Drop ───────────────────────────────────────────────────────────
-dropZone.addEventListener('dragover', e => {
+// ─── Soltar archivos desde Finder (en cualquier parte de la ventana) ──────
+// También evita que Electron navegue a la imagen si se suelta fuera de la zona.
+let dragCard = null; // tarjeta que se está reordenando (null = arrastre de archivos)
+
+document.addEventListener('dragover', e => {
   e.preventDefault();
-  dropZone.classList.add('drag-over');
+  if (!dragCard) document.body.classList.add('file-over');
 });
-dropZone.addEventListener('dragleave', e => {
-  if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove('drag-over');
+document.addEventListener('dragleave', e => {
+  if (!e.relatedTarget) document.body.classList.remove('file-over');
 });
-dropZone.addEventListener('drop', e => {
+document.addEventListener('drop', e => {
   e.preventDefault();
-  dropZone.classList.remove('drag-over');
-  const files = [...e.dataTransfer.files];
-  addFiles(files);
+  document.body.classList.remove('file-over');
+  if (!dragCard) addFiles([...e.dataTransfer.files]);
 });
 
 // ─── Seleccionar via diálogo ───────────────────────────────────────────────
-selectBtn.addEventListener('click', async () => {
+async function pickFiles() {
   const paths = await window.watermarkAPI.openFileDialog();
   if (paths.length) addFilesByPath(paths);
-});
+}
+selectBtn.addEventListener('click', pickFiles);
+addBtn.addEventListener('click', pickFiles);
 
 // ─── Agregar imágenes ──────────────────────────────────────────────────────
 const VALID_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const VALID_EXTS  = ['.jpg', '.jpeg', '.png', '.webp'];
+let nextId = 1;
 
 function addFiles(fileList) {
   const valid = fileList.filter(f => VALID_TYPES.includes(f.type));
-  if (!valid.length) return;
 
   valid.forEach(file => {
-    if (state.images.find(i => i.name === file.name && i.size === file.size)) return;
+    if (state.images.find(i => i.path === file.path)) return;
     const reader = new FileReader();
     reader.onload = e => {
-      state.images.push({ path: file.path, name: file.name, dataUrl: e.target.result, size: file.size });
+      state.images.push({ id: nextId++, path: file.path, name: file.name, dataUrl: e.target.result });
       renderPreviews();
       updateUI();
     };
@@ -86,44 +91,98 @@ function addFiles(fileList) {
 }
 
 function addFilesByPath(paths) {
-  const newPaths = paths.filter(p => {
+  paths.forEach(p => {
     const ext = p.substring(p.lastIndexOf('.')).toLowerCase();
-    return VALID_EXTS.includes(ext) && !state.images.find(i => i.path === p);
+    if (!VALID_EXTS.includes(ext) || state.images.find(i => i.path === p)) return;
+    state.images.push({ id: nextId++, path: p, name: p.split('/').pop(), dataUrl: `file://${encodeURI(p)}` });
   });
-
-  newPaths.forEach(p => {
-    const name = p.split('/').pop();
-    // Usar URL del archivo local — Electron permite esto en el renderer
-    const dataUrl = `file://${p}`;
-    state.images.push({ path: p, name, dataUrl });
-    renderPreviews();
-    updateUI();
-  });
+  renderPreviews();
+  updateUI();
 }
 
-// ─── Renderizar cards de preview ───────────────────────────────────────────
+// ─── Renderizar tarjetas (el orden del array = orden de descarga) ─────────
 function renderPreviews() {
-  previewGrid.innerHTML = '';
-  state.images.forEach((img, idx) => {
-    const card = document.createElement('div');
+  previewGrid.replaceChildren(...state.images.map((img, idx) => {
+    const card = document.createElement('li');
     card.className = 'preview-card';
+    card.draggable = true;
+    card.tabIndex = 0;
+    card.dataset.id = img.id;
+    card.title = 'Arrastra para mover (o Alt + ← / →)';
     card.innerHTML = `
-      <img src="${img.dataUrl}" alt="${img.name}" loading="lazy" />
-      <span class="card-name">${img.name}</span>
-      <button class="remove-card" data-idx="${idx}" title="Eliminar">✕</button>
-    `;
-    previewGrid.appendChild(card);
-  });
-
-  previewGrid.addEventListener('click', e => {
-    const btn = e.target.closest('.remove-card');
-    if (!btn) return;
-    const idx = parseInt(btn.dataset.idx, 10);
-    state.images.splice(idx, 1);
-    renderPreviews();
-    updateUI();
-  }, { once: true });
+      <div class="card-photo">
+        <img alt="" draggable="false" />
+        <span class="card-num"></span>
+        <button class="remove-card" aria-label="Quitar foto">✕</button>
+      </div>
+      <span class="card-name"></span>`;
+    card.querySelector('img').src = img.dataUrl;
+    card.querySelector('.card-num').textContent = idx + 1;
+    card.querySelector('.card-name').textContent = img.name;
+    return card;
+  }));
 }
+
+function renumber() {
+  [...previewGrid.children].forEach((c, i) => {
+    c.querySelector('.card-num').textContent = i + 1;
+  });
+}
+
+// ─── Quitar una foto ───────────────────────────────────────────────────────
+previewGrid.addEventListener('click', e => {
+  const btn = e.target.closest('.remove-card');
+  if (!btn) return;
+  const id = Number(btn.closest('.preview-card').dataset.id);
+  state.images = state.images.filter(i => i.id !== id);
+  renderPreviews();
+  updateUI();
+});
+
+// ─── Reordenar arrastrando: se mueve el nodo en vivo y al soltar se
+//     sincroniza el estado con el orden del DOM ───────────────────────────
+previewGrid.addEventListener('dragstart', e => {
+  dragCard = e.target.closest('.preview-card');
+  if (!dragCard) return;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragCard.dataset.id);
+  requestAnimationFrame(() => dragCard && dragCard.classList.add('dragging'));
+});
+
+previewGrid.addEventListener('dragover', e => {
+  if (!dragCard) return;
+  const over = e.target.closest('.preview-card');
+  if (!over || over === dragCard) return;
+  const r = over.getBoundingClientRect();
+  const after = e.clientX > r.left + r.width / 2;
+  const ref = after ? over.nextSibling : over;
+  if (ref !== dragCard && ref !== dragCard.nextSibling) {
+    previewGrid.insertBefore(dragCard, ref);
+    renumber();
+  }
+});
+
+previewGrid.addEventListener('dragend', () => {
+  if (!dragCard) return;
+  dragCard.classList.remove('dragging');
+  dragCard = null;
+  const byId = new Map(state.images.map(i => [String(i.id), i]));
+  state.images = [...previewGrid.children].map(c => byId.get(c.dataset.id));
+});
+
+// ─── Reordenar con teclado: Alt + ← / → sobre una foto enfocada ──────────
+previewGrid.addEventListener('keydown', e => {
+  const card = e.target.closest('.preview-card');
+  if (!card || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  e.preventDefault();
+  const from = state.images.findIndex(i => String(i.id) === card.dataset.id);
+  const to = from + (e.key === 'ArrowLeft' ? -1 : 1);
+  if (to < 0 || to >= state.images.length) return;
+  const [moved] = state.images.splice(from, 1);
+  state.images.splice(to, 0, moved);
+  renderPreviews();
+  previewGrid.querySelector(`[data-id="${moved.id}"]`).focus();
+});
 
 // ─── Actualizar UI según estado ────────────────────────────────────────────
 function updateUI() {
@@ -133,11 +192,13 @@ function updateUI() {
   previewGrid.style.display = hasImages ? 'grid' : 'none';
   imageToolbar.style.display = hasImages ? 'flex' : 'none';
 
-  imageCountLabel.textContent = `${state.images.length} imagen${state.images.length !== 1 ? 'es' : ''}`;
+  imageCountLabel.textContent = hasImages
+    ? `${state.images.length} foto${state.images.length !== 1 ? 's' : ''}`
+    : 'Fotos de la propiedad';
   processBtn.disabled = !hasImages || state.processing;
 
   if (!hasImages) setStatus('waiting', 'Esperando imágenes');
-  else setStatus('waiting', `${state.images.length} imagen${state.images.length !== 1 ? 'es' : ''} lista${state.images.length !== 1 ? 's' : ''}`);
+  else setStatus('waiting', `${state.images.length} foto${state.images.length !== 1 ? 's' : ''} lista${state.images.length !== 1 ? 's' : ''}`);
 }
 
 // ─── Limpiar selección ─────────────────────────────────────────────────────
@@ -178,6 +239,12 @@ processBtn.addEventListener('click', async () => {
 
   try {
     const result = await window.watermarkAPI.processImages(imagePaths, options);
+
+    if (result.canceled) {
+      setStatus('waiting', `${state.images.length} foto${state.images.length !== 1 ? 's' : ''} lista${state.images.length !== 1 ? 's' : ''}`);
+      progressContainer.style.display = 'none';
+      return;
+    }
 
     setStatus('success', `✓ ${result.count} imágenes procesadas`);
     progressLabel.textContent = '¡Completado!';
