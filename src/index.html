@@ -4,76 +4,64 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';" />
+    content="default-src 'self'; img-src 'self' data: file:; script-src 'self'; style-src 'self' 'unsafe-inline';" />
   <title>Garden Propiedades</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Barra de título personalizada -->
-  <header class="titlebar">
-    <div class="titlebar-drag-region"></div>
-    <span class="titlebar-title">Garden Propiedades Maker Pro</span>
-  </header>
+  <!-- Franja superior arrastrable (semáforos de macOS a la izquierda) -->
+  <div class="drag-strip"></div>
 
   <main class="main-layout">
     <!-- ── Panel izquierdo: controles ── -->
-    <aside class="controls-panel">
-      <!-- Preview del logo watermark -->
+    <aside class="controls-panel glass">
+      <div class="brand">
+        <img src="../assets/icon.png" alt="" class="brand-icon" />
+        <div class="brand-text">
+          <strong>Maker Pro</strong>
+          <span>Garden Propiedades</span>
+        </div>
+      </div>
+
       <section class="control-group">
-        <label class="control-label">Marca de agua</label>
+        <span class="control-label">Marca de agua</span>
         <div class="wm-preview">
-          <img src="../icon-garden.png" alt="Watermark logo" class="wm-preview-img" />
+          <img src="../icon-garden.png" alt="Logo Garden Propiedades" class="wm-preview-img" />
         </div>
       </section>
 
       <section class="control-group">
-        <label class="control-label">
+        <label class="control-label" for="opacity-slider">
           Opacidad
           <span class="value-badge" id="opacity-value">60%</span>
         </label>
-        <input
-          type="range"
-          id="opacity-slider"
-          class="slider"
-          min="0" max="100" value="60"
-        />
+        <input type="range" id="opacity-slider" class="slider" min="0" max="100" value="60" />
       </section>
 
       <section class="control-group">
-        <label class="control-label">
+        <label class="control-label" for="size-slider">
           Tamaño
           <span class="value-badge" id="size-value">25%</span>
         </label>
-        <input
-          type="range"
-          id="size-slider"
-          class="slider"
-          min="5" max="60" value="25"
-        />
+        <input type="range" id="size-slider" class="slider" min="5" max="60" value="25" />
       </section>
 
       <section class="control-group">
-        <label class="control-label">Posición</label>
+        <span class="control-label">Posición en la foto</span>
         <div class="position-grid" id="position-grid">
-          <button class="pos-btn" data-pos="northwest" title="Arriba izquierda">↖</button>
-          <button class="pos-btn" data-pos="north" title="Arriba centro">↑</button>
-          <button class="pos-btn" data-pos="northeast" title="Arriba derecha">↗</button>
-          <button class="pos-btn" data-pos="west" title="Centro izquierda">←</button>
-          <button class="pos-btn" data-pos="center" title="Centro">⊙</button>
-          <button class="pos-btn" data-pos="east" title="Centro derecha">→</button>
-          <button class="pos-btn" data-pos="southwest" title="Abajo izquierda">↙</button>
-          <button class="pos-btn" data-pos="south" title="Abajo centro">↓</button>
-          <button class="pos-btn active" data-pos="southeast" title="Abajo derecha">↘</button>
+          <button class="pos-btn" data-pos="northwest" aria-label="Arriba izquierda" title="Arriba izquierda"></button>
+          <button class="pos-btn" data-pos="north" aria-label="Arriba centro" title="Arriba centro"></button>
+          <button class="pos-btn" data-pos="northeast" aria-label="Arriba derecha" title="Arriba derecha"></button>
+          <button class="pos-btn" data-pos="west" aria-label="Centro izquierda" title="Centro izquierda"></button>
+          <button class="pos-btn" data-pos="center" aria-label="Centro" title="Centro"></button>
+          <button class="pos-btn" data-pos="east" aria-label="Centro derecha" title="Centro derecha"></button>
+          <button class="pos-btn" data-pos="southwest" aria-label="Abajo izquierda" title="Abajo izquierda"></button>
+          <button class="pos-btn" data-pos="south" aria-label="Abajo centro" title="Abajo centro"></button>
+          <button class="pos-btn active" data-pos="southeast" aria-label="Abajo derecha" title="Abajo derecha"></button>
         </div>
       </section>
 
       <div class="spacer"></div>
-
-      <!-- Botón principal -->
-      <button id="process-btn" class="process-btn" disabled>
-        <span class="btn-icon">⚡</span>
-        Procesar y Descargar
-      </button>
 
       <!-- Progreso -->
       <div class="progress-container" id="progress-container" style="display:none;">
@@ -84,32 +72,39 @@
       </div>
 
       <!-- Estado -->
-      <div class="status-pill" id="status-pill">
+      <div class="status-pill" id="status-pill" role="status">
         <span class="status-dot waiting"></span>
         <span id="status-text">Esperando imágenes</span>
       </div>
+
+      <button id="process-btn" class="process-btn" disabled>Procesar y guardar ZIP…</button>
     </aside>
 
-    <!-- ── Panel derecho: drop zone + previews ── -->
+    <!-- ── Panel derecho: fotos ── -->
     <section class="content-panel">
+      <header class="content-header glass">
+        <div>
+          <h1 id="image-count-label">Fotos de la propiedad</h1>
+          <p class="hint" id="order-hint">Arrastra las fotos para ordenarlas. Se descargan numeradas 1, 2, 3… en ese orden.</p>
+        </div>
+        <div class="header-actions" id="image-toolbar" style="display:none;">
+          <button class="ghost-btn" id="add-btn">Agregar fotos</button>
+          <button class="ghost-btn danger" id="clear-btn">Quitar todas</button>
+        </div>
+      </header>
+
       <!-- Drop Zone -->
       <div class="drop-zone" id="drop-zone">
         <div class="drop-zone-inner">
-          <div class="drop-icon">🖼️</div>
-          <p class="drop-title">Arrastra imágenes aquí</p>
-          <p class="drop-subtitle">JPG · PNG · WEBP</p>
+          <div class="drop-frames" aria-hidden="true"><span>1</span><span>2</span><span>3</span></div>
+          <p class="drop-title">Suelta aquí las fotos de la propiedad</p>
+          <p class="drop-subtitle">JPG, PNG o WEBP. Luego podrás ordenarlas.</p>
           <button class="select-btn" id="select-btn">Seleccionar archivos</button>
         </div>
       </div>
 
-      <!-- Preview Grid -->
-      <div class="preview-grid" id="preview-grid" style="display:none;"></div>
-
-      <!-- Footer toolbar cuando hay imágenes -->
-      <div class="image-toolbar" id="image-toolbar" style="display:none;">
-        <span id="image-count-label" class="count-label">0 imágenes</span>
-        <button class="clear-btn" id="clear-btn">Limpiar selección</button>
-      </div>
+      <!-- Grilla ordenable -->
+      <ol class="preview-grid" id="preview-grid" style="display:none;"></ol>
     </section>
   </main>
 

@@ -18,8 +18,8 @@ function createWindow() {
       sandbox: false
     },
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 16 },
-    backgroundColor: '#f5f5f7',
+    trafficLightPosition: { x: 22, y: 22 },
+    backgroundColor: '#E4EFE9',  // = --bg del CSS, evita destello al abrir
     show: false
   });
 
@@ -31,6 +31,8 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Empaquetada, macOS usa assets/icon.icns; en `npm start` hay que ponerlo a mano
+  if (!app.isPackaged && app.dock) app.dock.setIcon(path.join(__dirname, '..', 'assets', 'icon.png'));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -113,14 +115,27 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
     throw new Error('No se encontraron imágenes válidas (JPG, PNG, WEBP).');
   }
 
+  // Elegir dónde guardar el ZIP antes de procesar (por defecto, Descargas)
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const save = await dialog.showSaveDialog(mainWindow, {
+    title: 'Guardar fotos con marca de agua',
+    buttonLabel: 'Guardar',
+    defaultPath: path.join(app.getPath('downloads'), `watermarked_${timestamp}.zip`),
+    filters: [{ name: 'Archivo ZIP', extensions: ['zip'] }],
+    properties: ['createDirectory', 'showOverwriteConfirmation']
+  });
+  if (save.canceled || !save.filePath) return { canceled: true };
+  const zipPath = save.filePath.toLowerCase().endsWith('.zip') ? save.filePath : `${save.filePath}.zip`;
+
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watermark-'));
   const processed = [];
   let lastError = '';
 
   for (let i = 0; i < validPaths.length; i++) {
     const imgPath = validPaths[i];
-    const filename = path.basename(imgPath);
-    const ext = path.extname(filename).toLowerCase();
+    const ext = path.extname(imgPath).toLowerCase();
+    // Nombre = posición elegida por el usuario en la grilla (1, 2, 3…)
+    const filename = `${i + 1}${ext}`;
 
     try {
       const img = sharp(imgPath);
@@ -172,11 +187,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
     throw new Error(`No se pudo procesar ninguna imagen.${lastError ? '\n\nDetalle: ' + lastError : ''}`);
   }
 
-  // Crear ZIP en ~/Downloads
-  const downloadsDir = path.join(os.homedir(), 'Downloads');
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-  const zipPath = path.join(downloadsDir, `watermarked_${timestamp}.zip`);
-
+  // Crear ZIP en la ubicación elegida
   await new Promise((resolve, reject) => {
     const output = fs.createWriteStream(zipPath);
     const archive = archiver('zip', { zlib: { level: 9 } });
