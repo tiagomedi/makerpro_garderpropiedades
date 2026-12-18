@@ -129,6 +129,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'watermark-'));
   const processed = [];
+  const failed = [];   // fotos que no se pudieron procesar, para avisar al usuario
   let lastError = '';
 
   for (let i = 0; i < validPaths.length; i++) {
@@ -175,6 +176,7 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
     } catch (imgErr) {
       console.error(`Error procesando ${filename}:`, imgErr.message);
       lastError = imgErr.message;
+      failed.push(`${path.basename(imgPath)} (foto ${i + 1})`);
     }
 
     // Reportar progreso
@@ -188,27 +190,33 @@ ipcMain.handle('process-images', async (event, { imagePaths, options }) => {
   }
 
   // Crear ZIP en la ubicación elegida
-  await new Promise((resolve, reject) => {
-    const output = fs.createWriteStream(zipPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
+  try {
+    await new Promise((resolve, reject) => {
+      const output = fs.createWriteStream(zipPath);
+      const archive = archiver('zip', { zlib: { level: 9 } });
 
-    output.on('close', resolve);
-    archive.on('error', reject);
-    archive.pipe(output);
+      output.on('close', resolve);
+      output.on('error', reject);   // sin permiso, disco lleno, volumen de solo lectura…
+      archive.on('error', reject);
+      archive.pipe(output);
 
-    for (const f of processed) {
-      archive.file(f, { name: path.basename(f) });
-    }
-    archive.finalize();
-  });
-
-  // Limpiar temp
-  fs.rmSync(tempDir, { recursive: true, force: true });
+      for (const f of processed) {
+        archive.file(f, { name: path.basename(f) });
+      }
+      archive.finalize();
+    });
+  } catch (zipErr) {
+    fs.rmSync(zipPath, { force: true });   // no dejar un ZIP a medio escribir
+    throw new Error(`No se pudo guardar el ZIP en:\n${zipPath}\n\nDetalle: ${zipErr.message}`);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 
   event.sender.send('progress-update', 100);
 
   return {
     count: processed.length,
+    failed,
     zipPath
   };
 });

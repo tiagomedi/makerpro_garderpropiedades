@@ -94,7 +94,7 @@ function addFilesByPath(paths) {
   paths.forEach(p => {
     const ext = p.substring(p.lastIndexOf('.')).toLowerCase();
     if (!VALID_EXTS.includes(ext) || state.images.find(i => i.path === p)) return;
-    state.images.push({ id: nextId++, path: p, name: p.split('/').pop(), dataUrl: `file://${encodeURI(p)}` });
+    state.images.push({ id: nextId++, path: p, name: p.split('/').pop(), dataUrl: `file://${encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F')}` });
   });
   renderPreviews();
   updateUI();
@@ -241,17 +241,22 @@ processBtn.addEventListener('click', async () => {
     const result = await window.watermarkAPI.processImages(imagePaths, options);
 
     if (result.canceled) {
-      setStatus('waiting', `${state.images.length} foto${state.images.length !== 1 ? 's' : ''} lista${state.images.length !== 1 ? 's' : ''}`);
+      updateUI();
       progressContainer.style.display = 'none';
       return;
     }
 
-    setStatus('success', `✓ ${result.count} imágenes procesadas`);
+    const failedNote = result.failed.length
+      ? `\n\nNo se pudo procesar (no están en el ZIP):\n${result.failed.join('\n')}`
+      : '';
+    setStatus(result.failed.length ? 'error' : 'success', result.failed.length
+      ? `${result.count} procesadas, ${result.failed.length} con error`
+      : `✓ ${result.count} imágenes procesadas`);
     progressLabel.textContent = '¡Completado!';
 
     await window.watermarkAPI.showResultDialog({
       success: true,
-      message: `Se procesaron ${result.count} imágenes.\nZIP guardado en:\n${result.zipPath}`,
+      message: `Se procesaron ${result.count} imágenes.\nZIP guardado en:\n${result.zipPath}${failedNote}`,
       zipPath: result.zipPath
     });
   } catch (err) {
@@ -260,7 +265,8 @@ processBtn.addEventListener('click', async () => {
     progressLabel.textContent = 'Error';
     await window.watermarkAPI.showResultDialog({
       success: false,
-      message: err.message || 'Error desconocido durante el procesamiento.'
+      // Electron antepone "Error invoking remote method '…': Error:"; se lo quitamos
+      message: (err.message || '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || 'Error desconocido durante el procesamiento.'
     });
   } finally {
     state.processing = false;
